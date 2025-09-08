@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Result Sheet Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF libs -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --brand: #2563eb;
+    }
+
+    html,
+    body {
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* Print to A4 nicely */
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+
+      #printArea,
+      #printArea * {
+        visibility: visible;
+      }
+
+      #printArea {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50">
+  <!-- NAV -->
+  <header class="sticky top-0 z-10 bg-white/80 backdrop-blur shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="h-9 w-9 rounded-xl bg-blue-600 grid place-items-center text-white font-extrabold">R</div>
+        <span class="font-semibold text-gray-800">Result Sheet Generator</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-2">
+        <button id="btnReset"
+          class="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-100">Reset</button>
+        <button id="btnDownload" class="px-3 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">Download
+          PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="max-w-6xl mx-auto p-4 grid lg:grid-cols-2 gap-6">
+    <!-- LEFT: FORM -->
+    <section class="bg-white rounded-2xl shadow p-5">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">Enter Details</h2>
+      <form id="form" class="space-y-5" onsubmit="event.preventDefault();">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Exam Name</label>
+            <input id="examName" class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500"
+              placeholder="Engineering Admission" />
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Exam Date</label>
+            <input id="examDate" type="date"
+              class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Student Name</label>
+            <input id="studentName" class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500"
+              placeholder="John Doe" />
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Roll / ID (optional)</label>
+            <input id="roll" class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500"
+              placeholder="A-2025-019" />
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Subject</label>
+            <input id="subject" class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500"
+              placeholder="Physics 1st Paper - Vector" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Marks per Correct</label>
+              <input id="markPerCorrect" type="number" step="0.01" value="1"
+                class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Negative per Wrong</label>
+              <input id="negPerWrong" type="number" step="0.01" value="0"
+                class="w-full rounded-xl border-gray-200 focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Rows -->
+        <div class="flex items-center justify-between mt-2">
+          <h3 class="font-semibold text-gray-800">Topics / Sections</h3>
+          <div class="flex gap-2">
+            <button id="btnAddRow" class="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-black"
+              type="button">Add Row</button>
+            <button id="btnClearRows" class="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-100"
+              type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-xl border border-gray-200">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50">
+              <tr class="text-left text-gray-600">
+                <th class="p-3">Topic</th>
+                <th class="p-3 text-center">Correct</th>
+                <th class="p-3 text-center">Wrong</th>
+                <th class="p-3 text-center">Unattempted</th>
+                <th class="p-3 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+
+        <div class="flex items-center justify-end gap-3">
+          <button id="btnPreview" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700"
+            type="button">Update Preview</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- RIGHT: PREVIEW / PRINT AREA -->
+    <section class="bg-white rounded-2xl shadow p-5">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">Preview</h2>
+      <div id="printArea" class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <!-- Result Card -->
+        <div class="p-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 id="p_examName" class="text-xl font-extrabold text-gray-900">Engineering Admission</h1>
+              <p class="text-sm text-gray-500">Performance Summary</p>
+            </div>
+            <div class="text-right">
+              <p class="text-sm text-gray-600"><span class="font-semibold">Date:</span> <span id="p_examDate">—</span>
+              </p>
+              <p class="text-sm text-gray-600"><span class="font-semibold">Roll:</span> <span id="p_roll">—</span></p>
+            </div>
+          </div>
+          <div class="mt-4 grid sm:grid-cols-2 gap-3">
+            <div class="p-4 rounded-xl bg-blue-50 border border-blue-100">
+              <p class="text-xs text-blue-700">Student</p>
+              <p id="p_studentName" class="text-lg font-semibold text-blue-900">John Doe</p>
+            </div>
+            <div class="p-4 rounded-xl bg-purple-50 border border-purple-100">
+              <p class="text-xs text-purple-700">Subject</p>
+              <p id="p_subject" class="text-lg font-semibold text-purple-900">Physics 1st Paper - Vector</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="px-6 pb-6">
+          <div class="overflow-hidden rounded-xl border border-gray-200">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50">
+                <tr class="text-left text-gray-600">
+                  <th class="p-3">Topic</th>
+                  <th class="p-3 text-center">Correct</th>
+                  <th class="p-3 text-center">Wrong</th>
+                  <th class="p-3 text-center">Unattempted</th>
+                  <th class="p-3 text-center">Score</th>
+                  <th class="p-3 text-center">Percent</th>
+                </tr>
+              </thead>
+              <tbody id="p_tbody"></tbody>
+              <tfoot>
+                <tr class="bg-gray-50 font-semibold text-gray-800">
+                  <td class="p-3">Total</td>
+                  <td class="p-3 text-center" id="p_totalCorrect">0</td>
+                  <td class="p-3 text-center" id="p_totalWrong">0</td>
+                  <td class="p-3 text-center" id="p_totalUnattempted">0</td>
+                  <td class="p-3 text-center" id="p_totalScore">0</td>
+                  <td class="p-3 text-center" id="p_totalPercent">0%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <!-- Stats row -->
+          <div class="mt-4 grid sm:grid-cols-3 gap-3">
+            <div class="p-4 rounded-xl border bg-white">
+              <p class="text-xs text-gray-500">Accuracy</p>
+              <p id="p_accuracy" class="text-2xl font-extrabold">0%</p>
+            </div>
+            <div class="p-4 rounded-xl border bg-white">
+              <p class="text-xs text-gray-500">Attempted</p>
+              <p id="p_attempted" class="text-2xl font-extrabold">0</p>
+            </div>
+            <div class="p-4 rounded-xl border bg-white">
+              <p class="text-xs text-gray-500">Grade</p>
+              <p id="p_grade" class="text-2xl font-extrabold">—</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 flex sm:hidden gap-2">
+        <button id="btnReset_m"
+          class="flex-1 px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-100">Reset</button>
+        <button id="btnDownload_m"
+          class="flex-1 px-3 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">Download PDF</button>
+      </div>
+    </section>
+  </main>
+
+  <template id="rowTemplate">
+    <tr class="border-t">
+      <td class="p-3">
+        <input class="topic w-full rounded-lg border-gray-200" placeholder="Vector" />
+      </td>
+      <td class="p-3 text-center"><input type="number" min="0" value="0"
+          class="correct w-20 text-center rounded-lg border-gray-200" /></td>
+      <td class="p-3 text-center"><input type="number" min="0" value="0"
+          class="wrong w-20 text-center rounded-lg border-gray-200" /></td>
+      <td class="p-3 text-center"><input type="number" min="0" value="0"
+          class="unattempted w-24 text-center rounded-lg border-gray-200" /></td>
+      <td class="p-3 text-center">
+        <button class="btnDel px-2 py-1 text-xs rounded-md border border-gray-300 hover:bg-gray-100"
+          type="button">Delete</button>
+      </td>
+    </tr>
+  </template>
+
+  <script>
+    const rowsEl = document.getElementById('rows');
+    const rowTpl = document.getElementById('rowTemplate');
+
+    const $ = (id) => document.getElementById(id);
+
+    function addRow(values = {}) {
+      const node = rowTpl.content.cloneNode(true);
+      const tr = node.querySelector('tr');
+      if (values.topic) tr.querySelector('.topic').value = values.topic;
+      if (values.correct != null) tr.querySelector('.correct').value = values.correct;
+      if (values.wrong != null) tr.querySelector('.wrong').value = values.wrong;
+      if (values.unattempted != null) tr.querySelector('.unattempted').value = values.unattempted;
+      tr.querySelector('.btnDel').addEventListener('click', () => tr.remove());
+      rowsEl.appendChild(tr);
+    }
+
+    function clearRows() { rowsEl.innerHTML = ''; }
+
+    function calcAndRender() {
+      // Read global fields
+      const examName = $('examName').value || 'Exam Result';
+      const examDate = $('examDate').value || '—';
+      const studentName = $('studentName').value || '—';
+      const roll = $('roll').value || '—';
+      const subject = $('subject').value || '—';
+      const mPer = parseFloat($('markPerCorrect').value || '1');
+      const negPer = parseFloat($('negPerWrong').value || '0');
+
+      // Push to preview headers
+      $('p_examName').textContent = examName;
+      $('p_examDate').textContent = examDate;
+      $('p_studentName').textContent = studentName;
+      $('p_roll').textContent = roll;
+      $('p_subject').textContent = subject;
+
+      // Calc table
+      const pBody = $('p_tbody');
+      pBody.innerHTML = '';
+
+      let totalCorrect = 0, totalWrong = 0, totalUnattempted = 0, totalScore = 0, totalPossible = 0;
+
+      [...rowsEl.querySelectorAll('tr')].forEach(tr => {
+        const topic = tr.querySelector('.topic').value || '—';
+        const c = parseInt(tr.querySelector('.correct').value || '0', 10);
+        const w = parseInt(tr.querySelector('.wrong').value || '0', 10);
+        const u = parseInt(tr.querySelector('.unattempted').value || '0', 10);
+
+        const rowTotalQ = c + w + u;
+        const rowScore = c * mPer - w * negPer;
+        const rowPossible = rowTotalQ * mPer;
+        const percent = rowPossible > 0 ? (rowScore / rowPossible) * 100 : 0;
+
+        totalCorrect += c; totalWrong += w; totalUnattempted += u; totalScore += rowScore; totalPossible += rowPossible;
+
+        const trP = document.createElement('tr');
+        trP.innerHTML = `
+          <td class="p-3">${topic}</td>
+          <td class="p-3 text-center">${c}</td>
+          <td class="p-3 text-center">${w}</td>
+          <td class="p-3 text-center">${u}</td>
+          <td class="p-3 text-center">${rowScore.toFixed(2)}</td>
+          <td class="p-3 text-center">${percent.toFixed(1)}%</td>
+        `;
+        pBody.appendChild(trP);
+      });
+
+      $('p_totalCorrect').textContent = totalCorrect;
+      $('p_totalWrong').textContent = totalWrong;
+      $('p_totalUnattempted').textContent = totalUnattempted;
+      $('p_totalScore').textContent = totalScore.toFixed(2);
+      const totalPercent = totalPossible > 0 ? (totalScore / totalPossible) * 100 : 0;
+      $('p_totalPercent').textContent = `${totalPercent.toFixed(1)}%`;
+
+      const attempted = totalCorrect + totalWrong;
+      $('p_attempted').textContent = attempted;
+      const accuracy = attempted > 0 ? (totalCorrect / attempted) * 100 : 0;
+      $('p_accuracy').textContent = `${accuracy.toFixed(1)}%`;
+
+      // Simple grade rule
+      let grade = '—';
+      if (totalPercent >= 80) grade = 'A';
+      else if (totalPercent >= 70) grade = 'B';
+      else if (totalPercent >= 60) grade = 'C';
+      else if (totalPercent > 0) grade = 'D';
+      $('p_grade').textContent = grade;
+    }
+
+    async function downloadPDF() {
+      // Ensure preview is up-to-date
+      calcAndRender();
+      const area = document.getElementById('printArea');
+      // Use html2canvas + jsPDF
+      const { jsPDF } = window.jspdf;
+      const canvas = await html2canvas(area, { scale: 2, backgroundColor: '#ffffff' });
+      const imgData = canvas.toDataURL('image/png');
+
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+
+      // Compute scaled size
+      const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+      const imgW = canvas.width * ratio;
+      const imgH = canvas.height * ratio;
+      const x = (pageWidth - imgW) / 2;
+      const y = 16; // small top margin
+
+      pdf.addImage(imgData, 'PNG', x, y, imgW, imgH, undefined, 'FAST');
+
+      const exam = (document.getElementById('examName').value || 'Result').replace(/[^a-z0-9\-_ ]/gi, '').trim();
+      const name = (document.getElementById('studentName').value || 'Student').replace(/[^a-z0-9\-_ ]/gi, '').trim();
+      pdf.save(`${exam} - ${name}.pdf`);
+    }
+
+    function resetAll() {
+      document.getElementById('form').reset();
+      clearRows();
+      addRow({ topic: 'Vector', correct: 8, wrong: 2, unattempted: 0 });
+      calcAndRender();
+    }
+
+    // Init
+    document.getElementById('btnAddRow').addEventListener('click', () => addRow());
+    document.getElementById('btnClearRows').addEventListener('click', clearRows);
+    document.getElementById('btnPreview').addEventListener('click', calcAndRender);
+    document.getElementById('btnDownload').addEventListener('click', downloadPDF);
+    document.getElementById('btnDownload_m').addEventListener('click', downloadPDF);
+    document.getElementById('btnReset').addEventListener('click', resetAll);
+    document.getElementById('btnReset_m').addEventListener('click', resetAll);
+
+    // Live update on key input
+    ['examName', 'examDate', 'studentName', 'roll', 'subject', 'markPerCorrect', 'negPerWrong']
+      .forEach(id => document.getElementById(id).addEventListener('input', calcAndRender));
+
+    // Start with one sample row
+    resetAll();
+  </script>
+</body>
+
+</html>
