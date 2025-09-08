@@ -325,10 +325,13 @@
 
       // Simple grade rule
       let grade = '—';
-      if (totalPercent >= 80) grade = 'A';
-      else if (totalPercent >= 70) grade = 'B';
-      else if (totalPercent >= 60) grade = 'C';
-      else if (totalPercent > 0) grade = 'D';
+      if (totalPercent >= 80) grade = 'A+';
+      else if (totalPercent >= 70) grade = 'A';
+      else if (totalPercent >= 60) grade = 'A-';
+      else if (totalPercent >= 50) grade = 'B';
+      else if (totalPercent >= 40) grade = 'C';
+      else if (totalPercent >= 33) grade = 'D';
+      else grade = 'F';
       $('p_grade').textContent = grade;
     }
 
